@@ -14,9 +14,13 @@ const IC = {
   paw: 'M12 12c-3 0-5 3-5 5s2 3 5 2c3 1 5 0 5-2s-2-5-5-5M6 10v.01M9.500 6v.01M14.500 6v.01M18 10v.01', phone: 'M7 3h10v18H7zM11 18h2', cash: 'M3 6h18v12H3zM12 9.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5M6 12v.01M18 12v.01',
   card: 'M3 5h18v14H3zM3 10h18M7 15h4', pig: 'M5 12a7 6 0 0114 0c0 3-2 4-2 4v3h-3v-2h-4v2H7v-3s-2-1-2-4M19 11h2M15 11v.01M9 8c2-1 4-1 6 0', work: 'M3 8h18v11H3zM9 8V5h6v3M3 13h18', chart: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6',
   book: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14', plane: 'M10 14L3 11l1-2 7 1 5-6c1-1 3 0 2 2l-4 6 2 7-2 1-4-5-3 3v3l-1 1-1-4-4-1 1-1h3z', baby: 'M12 4a8 8 0 100 16 8 8 0 000-16M9 11v.01M15 11v.01M9 15c2 2 4 2 6 0M12 4c-1 2 0 3 2 3', cup: 'M5 9h12v6a5 5 0 01-5 5h-2a5 5 0 01-5-5zM17 11h2a2 2 0 010 5h-2M9 3v3M13 3v3',
-  tool: 'M14 7a4 4 0 015-3l-2 3 1 2 3-1a4 4 0 01-5 4l-8 8-3-3 8-8zM6 18v.01', star: 'M12 3l2.700 6 6.300.600-4.800 4.200 1.500 6.200-5.700-3.300L6.300 20l1.500-6.200L3 9.600 9.300 9z', bank: 'M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18'
+  tool: 'M14 7a4 4 0 015-3l-2 3 1 2 3-1a4 4 0 01-5 4l-8 8-3-3 8-8zM6 18v.01', star: 'M12 3l2.700 6 6.300.600-4.800 4.200 1.500 6.200-5.700-3.300L6.300 20l1.500-6.200L3 9.600 9.300 9z', bank: 'M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18',
+  box: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', shield: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4', people: 'M9 5a3 3 0 100 6 3 3 0 000-6M3 20v-2a5 5 0 015-4h2a5 5 0 015 4v2M16 5a3 3 0 010 6M17 14a5 5 0 014 4v2'
 };
-const PICK = ['cart', 'fork', 'cup', 'home', 'bus', 'car', 'bill', 'health', 'drop', 'shirt', 'fun', 'gym', 'gift', 'paw', 'phone', 'cash', 'card', 'pig', 'work', 'chart', 'book', 'plane', 'baby', 'tool', 'star', 'bank'];
+const PICK = ['cart', 'fork', 'cup', 'home', 'bus', 'car', 'bill', 'health', 'drop', 'shirt', 'fun', 'gym', 'gift', 'paw', 'phone', 'cash', 'card', 'pig', 'work', 'chart', 'book', 'plane', 'baby', 'tool', 'star', 'bank', 'box', 'shield', 'people'];
+// Elige un ícono según el nombre, para las categorías que vienen de otra app.
+const GUESS = [[/electrod|construc|terreno|repara|herramient/, 'tool'], [/prest|interes|inversion|deposito/, 'bank'], [/ahorro|jubil/, 'pig'], [/tarjeta/, 'card'], [/seguro/, 'shield'], [/solidar|donac|familia/, 'people'], [/estudio|capacit|educac|libro/, 'book'], [/vacacion|viaje/, 'plane'], [/movilidad|taxi|\bauto|combust|nafta/, 'car'], [/transporte|colectivo/, 'bus'], [/\bcel|telef|internet|suscrip|comunicac/, 'phone'], [/entreten|ocio|cine/, 'fun'], [/deport|gimnas/, 'gym'], [/factura|impuesto|cuentas/, 'bill'], [/salario|sueldo|trabajo/, 'work'], [/restaur/, 'fork'], [/comida|super/, 'cart'], [/ropa/, 'shirt'], [/salud|medic|farmac/, 'health'], [/higiene/, 'drop'], [/regalo/, 'gift'], [/mascota/, 'paw'], [/casa|hogar|alquiler/, 'home'], [/vario|otro|general/, 'box']];
+const guess = name => { const n = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return (GUESS.find(g => g[0].test(n)) || [0, 'star'])[1]; };
 const COLORS = ['#3f9a5f', '#e0703c', '#4a83d4', '#2a9d9d', '#7a68c8', '#c98a15', '#d9504e', '#4aa3cf', '#c65a9c', '#9a55b8', '#6d9a2e', '#e0608a', '#a5714a', '#5d7f92'];
 const ic = (n, c) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"${c ? ` style="color:${c}"` : ''}><path d="${IC[n] || IC.star}"/></svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,7 +34,7 @@ function fresh() {
   const out = [['Comida', 'cart'], ['Restaurantes', 'fork'], ['Casa', 'home'], ['Transporte', 'bus'], ['Auto', 'car'], ['Cuentas', 'bill'], ['Salud', 'health'], ['Higiene', 'drop'], ['Ropa', 'shirt'], ['Ocio', 'fun'], ['Deporte', 'gym'], ['Regalos', 'gift'], ['Mascotas', 'paw'], ['Comunicación', 'phone']];
   const inn = [['Salario', 'work'], ['Depósitos', 'bank'], ['Ahorros', 'pig'], ['Ventas', 'chart']];
   return {
-    cfg: { cur: 'PYG', period: 'month', week: 1, carry: false, budget: 0, group: 'cat', acc: 'all' },
+    cfg: { cur: 'PYG', period: 'month', week: 1, carry: false, budget: 0, group: 'cat', acc: 'all', ico: 1 },
     accs: [{ id: 'a1', name: 'Efectivo', icon: 'cash', init: 0 }, { id: 'a2', name: 'Tarjeta', icon: 'card', init: 0 }],
     cats: [...out.map((c, i) => ({ id: 'o' + i, name: c[0], icon: c[1], color: COLORS[i], type: 'out' })), ...inn.map((c, i) => ({ id: 'i' + i, name: c[0], icon: c[1], color: COLORS[[0, 2, 12, 3][i]], type: 'in' }))],
     tx: [], rules: []
@@ -46,12 +50,13 @@ function clean(d) {
   const s = {
     cfg: {
       cur: CUR[g.cur] ? g.cur : 'PYG', period: ['day', 'week', 'month', 'year', 'all'].includes(g.period) ? g.period : 'month', week: +g.week === 0 ? 0 : 1,
-      carry: !!g.carry, budget: Math.max(0, num(g.budget)), group: g.group === 'date' ? 'date' : 'cat', acc: str(g.acc || 'all')
+      carry: !!g.carry, budget: Math.max(0, num(g.budget)), group: g.group === 'date' ? 'date' : 'cat', acc: str(g.acc || 'all'), ico: 1
     },
     accs: d.accs.map(a => ({ id: id(a.id), name: str(a.name), icon: IC[a.icon] ? a.icon : 'cash', init: num(a.init) })),
     cats: d.cats.map(c => ({ id: id(c.id), name: str(c.name), icon: IC[c.icon] ? c.icon : 'star', color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : COLORS[0], type: c.type === 'in' ? 'in' : 'out' })),
     tx: [], rules: []
   };
+  if (!g.ico) for (const c of s.cats) if (c.icon === 'star') c.icon = guess(c.name); // una sola vez
   if (!s.accs.length) s.accs = base.accs;
   const one = t => {
     const r = { id: id(t.id), type: ['in', 'out', 'tr'].includes(t.type) ? t.type : 'out', amount: Math.abs(num(t.amount)), acc: id(t.acc), date: day(t.date), note: str(t.note) };
@@ -191,9 +196,17 @@ function home() {
   </div>`;
   ring(s);
 }
+// Las 14 categorías de gasto más usadas en los últimos 12 meses; conservan su orden para no saltar de lugar.
+function topCats() {
+  const outs = S.cats.filter(c => c.type === 'out'); if (outs.length <= 14) return outs;
+  const n = {}, now = today(), from = addM(now, -12);
+  for (const t of S.tx) if (t.type === 'out' && t.date <= now) n[t.cat] = (n[t.cat] || 0) + (t.date >= from ? 1 : 1e-6);
+  const best = new Set([...outs].sort((a, b) => (n[b.id] || 0) - (n[a.id] || 0)).slice(0, 14));
+  return outs.filter(c => best.has(c));
+}
 function ring(s = summary()) {
   const el = $('#ring'), W = el.clientWidth, H = el.clientHeight, cx = W / 2, cy = H / 2, T = Math.PI * 2;
-  const outs = S.cats.filter(c => c.type === 'out'), shown = outs.slice(0, 14);
+  const shown = topCats();
   const R = Math.max(56, Math.min(W * .375 - 44, H * .4 - 44)), th = R * .27, mid = R - th / 2;
   const slots = shown.map((c, i) => { const [x, y] = PER[Math.floor(i * 14 / shown.length)]; return { c, row: y, x: W * (x + .5) / 4, y: H * (y + .5) / 5 }; });
   // Las porciones siguen el orden de los íconos en sentido horario.
@@ -436,7 +449,7 @@ function readMonefy(text) {
   const seen = {}, k = t => [t.type, t.date, t.acc, t.to || t.cat, t.amount, t.note].join('|');
   n.tx.forEach(t => seen[k(t)] = (seen[k(t)] || 0) + 1);
   const getA = name => { let a = n.accs.find(x => low(x.name) === low(name)); if (!a) n.accs.push(a = { id: uid(), name: name.trim() || 'Cuenta', icon: 'card', init: 0 }); return a.id; };
-  const getC = (name, type) => { let c = n.cats.find(x => x.type === type && low(x.name) === low(name)); if (!c) n.cats.push(c = { id: uid(), name: name.trim() || 'Otros', icon: 'star', color: COLORS[n.cats.length % COLORS.length], type }); return c.id; };
+  const getC = (name, type) => { let c = n.cats.find(x => x.type === type && low(x.name) === low(name)); if (!c) n.cats.push(c = { id: uid(), name: name.trim() || 'Otros', icon: guess(name), color: COLORS[n.cats.length % COLORS.length], type }); return c.id; };
   let add = 0, dup = 0; const curs = new Set(), initDone = new Set();
   rows.forEach((r, i) => {
     let [a, b, c] = dates[i], y, m, d;
