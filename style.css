@@ -51,6 +51,7 @@ svg.ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-wid
 .center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; font-variant-numeric: tabular-nums; font-weight: 650; }
 .pos { color: var(--in); } .neg { color: var(--out); }
 
+.center .diff { font-size: .82em; font-weight: 500; color: var(--soft); margin-top: 2px; }
 .budget { flex: none; margin: 0 24px 10px; font-size: 13px; color: var(--soft); }
 .budget div { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin-top: 4px; }
 .budget u { display: block; height: 100%; background: var(--green); }

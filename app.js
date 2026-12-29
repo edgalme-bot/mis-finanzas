@@ -128,19 +128,19 @@ function effect(t, a) { // cuánto cambia el saldo de la cuenta (o de todas)
 }
 const inits = a => S.accs.reduce((s, x) => s + (a === 'all' || x.id === a ? x.init : 0), 0);
 const accBalance = a => S.tx.reduce((s, t) => s + (t.date <= today() ? effect(t, a) : 0), inits(a));
+// En una cuenta sola, las transferencias recibidas y enviadas cuentan como entradas y salidas. En "Todas" se anulan entre sí.
+// spent: solo gastos por categoría (torta y presupuesto). carry: saldo antes del período. bal: saldo al cierre, o a hoy si sigue en curso.
 function summary() {
-  const [from, to] = range(), a = S.cfg.acc;
+  const [from, to] = range(), a = S.cfg.acc, now = today(), end = to > now ? now : to;
   const list = S.tx.filter(t => t.date >= from && t.date <= to && inAcc(t));
-  let inc = 0, exp = 0, bal = 0; const by = {};
+  let inc = 0, exp = 0, spent = 0; const by = {};
   for (const t of list) {
-    bal += effect(t, a);
-    if (t.type === 'in') inc += t.amount;
-    if (t.type === 'out') { exp += t.amount; by[t.cat] = (by[t.cat] || 0) + t.amount; }
+    const e = effect(t, a);
+    if (e > 0) inc += e; else exp -= e;
+    if (t.type === 'out') { spent += t.amount; by[t.cat] = (by[t.cat] || 0) + t.amount; }
   }
-  let carry = 0;
-  if (kind() === 'all') carry = inits(a);
-  else if (S.cfg.carry) carry = S.tx.reduce((s, t) => s + (t.date < from ? effect(t, a) : 0), inits(a));
-  return { list, inc, exp, by, carry, bal: round(bal + carry) };
+  const upTo = ok => round(S.tx.reduce((s, t) => s + (ok(t.date) ? effect(t, a) : 0), inits(a)));
+  return { list, inc: round(inc), exp: round(exp), spent, by, diff: round(inc - exp), carry: upTo(d => d < from), bal: upTo(d => d <= end) };
 }
 const ruleDate = (r, k) => r.freq === 'd' ? addD(r.start, k) : r.freq === 'w' ? addD(r.start, 7 * k) : addM(r.start, r.freq === 'm' ? k : 12 * k);
 function runRules() { // crea los movimientos repetidos que ya vencieron
@@ -172,7 +172,7 @@ function openRep(type) { const k = kind(); open(type, { per: ['day', 'month', 'y
 const PER = [0, 1, 2, 3].map(i => [i, 0]).concat([[3, 1], [3, 2], [3, 3]], [3, 2, 1, 0].map(i => [i, 4]), [[0, 3], [0, 2], [0, 1]]);
 function home() {
   const s = summary(), p = shift(-1), n = shift(1), a = S.cfg.acc;
-  const showB = S.cfg.budget > 0 && kind() === 'month', left = S.cfg.budget - s.exp;
+  const showB = S.cfg.budget > 0 && kind() === 'month', left = S.cfg.budget - s.spent;
   $('#home').innerHTML = `
   <header class="bar">
     <button data-a="left" aria-label="Cuentas y período">${ic('menu')}</button>
@@ -187,8 +187,8 @@ function home() {
     <button data-a="go" data-n="1" ${n ? '' : 'disabled'}>${n ? label(n, 1) + ' ›' : ''}</button>
   </nav>
   <section id="ring" aria-label="Gastos por categoría"></section>
-  ${showB ? `<div class="budget ${left < 0 ? 'over' : ''}">${left < 0 ? 'Te pasaste del presupuesto por ' + money(-left) : 'Te quedan ' + money(left) + ' de ' + money(S.cfg.budget)}<div><u style="width:${Math.min(100, s.exp / S.cfg.budget * 100)}%"></u></div></div>` : ''}
-  <button class="balance ${s.bal < 0 ? 'out' : ''}" data-a="list">Balance <b>${money(s.bal)}</b></button>
+  ${showB ? `<div class="budget ${left < 0 ? 'over' : ''}">${left < 0 ? 'Te pasaste del presupuesto por ' + money(-left) : 'Te quedan ' + money(left) + ' de ' + money(S.cfg.budget)}<div><u style="width:${Math.min(100, s.spent / S.cfg.budget * 100)}%"></u></div></div>` : ''}
+  <button class="balance ${s.bal < 0 ? 'out' : ''}" data-a="list">${a === 'all' ? 'Balance total' : 'Balance'} <b>${money(s.bal)}</b></button>
   <div class="pm">
     <button class="neg" data-a="new" data-t="out" aria-label="Nuevo gasto">${ic('minus')}</button>
     <div class="reps"><button data-a="saldos">${ic('bank')}Saldos</button><button data-a="ingresos">${ic('cash')}Ingresos</button></div>
@@ -212,7 +212,7 @@ function ring(s = summary()) {
   // Las porciones siguen el orden de los íconos en sentido horario.
   const parts = [...slots.map(o => ({ id: o.c.id, color: o.c.color, slot: o })), ...Object.keys(s.by).filter(id => !shown.some(c => c.id === id)).map(id => ({ id, color: cat(id).color }))].filter(o => s.by[o.id] > 0);
   let acum = 0;
-  for (const q of parts) { q.w = s.by[q.id] / s.exp * T; q.m = acum + q.w / 2; q.from = acum; acum += q.w; if (q.slot) q.ang = Math.atan2(q.slot.y - cy, q.slot.x - cx); }
+  for (const q of parts) { q.w = s.by[q.id] / s.spent * T; q.m = acum + q.w / 2; q.from = acum; acum += q.w; if (q.slot) q.ang = Math.atan2(q.slot.y - cy, q.slot.x - cx); }
   // Gira la dona para que cada porción quede lo más cerca posible de su ícono.
   let rot = 0, best = Infinity;
   for (let i = 0; i < 120; i++) {
@@ -230,10 +230,10 @@ function ring(s = summary()) {
     if (q.w > T - .001) g += `<circle cx="${cx}" cy="${cy}" r="${mid}" stroke="${q.color}" stroke-width="${th}"/>`;
     else { const gap = parts.length > 1 ? Math.min(.012, q.w / 6) : 0; g += `<path d="M${pt(mid, q.from + rot + gap)}A${mid} ${mid} 0 ${q.w - 2 * gap > Math.PI ? 1 : 0} 1 ${pt(mid, q.from + q.w + rot - gap)}" stroke="${q.color}" stroke-width="${th}"/>`; }
   }
-  const len = Math.max(money(s.inc).length, money(s.exp).length), size = Math.max(10, Math.min(19, (R - th) * 1.75 / (len * .58)));
-  const pc = v => { const x = v / s.exp * 100; return x < 1 ? '<1%' : Math.round(x) + '%'; };
+  const diff = (s.diff > 0 ? '+' : '') + money(s.diff), len = Math.max(money(s.inc).length, money(s.exp).length, diff.length * .85), size = Math.max(10, Math.min(19, (R - th) * 1.7 / (len * .58)));
+  const pc = v => { const x = v / s.spent * 100; return x < 1 ? '<1%' : Math.round(x) + '%'; };
   el.innerHTML = `<svg class="donut" fill="none" aria-hidden="true">${lines}<circle cx="${cx}" cy="${cy}" r="${mid}" stroke="var(--track)" stroke-width="${th}"/>${g}</svg>
-  <div class="center" style="font-size:${size}px"><div class="pos">${money(s.inc)}</div><div class="neg">${money(s.exp)}</div></div>
+  <div class="center" style="font-size:${size}px"><div class="pos">${money(s.inc)}</div><div class="neg">${money(s.exp)}</div><div class="diff" aria-label="Diferencia del período">${diff}</div></div>
   ${slots.map(o => `<button class="slot ${o.row ? '' : 'first'}" style="left:${o.x}px;top:${o.y}px" data-a="new" data-t="out" data-c="${o.c.id}" aria-label="Agregar gasto en ${esc(o.c.name)}" title="${esc(o.c.name)}"><i>${ic(o.c.icon, o.c.color)}</i><em>${s.by[o.c.id] ? pc(s.by[o.c.id]) : ''}</em></button>`).join('')}`;
 }
 
@@ -276,11 +276,12 @@ const byDate = list => {
   return Object.entries(days).map(([d, l]) => `<div class="day"><span>${cap(f(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span><span>${money(l.reduce((s, t) => s + effect(t, S.cfg.acc), 0))}</span></div><div class="list">${l.map(t => txRow(t)).join('')}</div>`).join('');
 };
 function byCat(l) {
-  const g = {}; summary().list.forEach(t => { const k = t.type === 'tr' ? 'tr' : t.cat; (g[k] ||= []).push(t); });
+  const g = {}, a = S.cfg.acc, TR = { tr: 'Transferencias', trin: 'Transferencias recibidas', trout: 'Transferencias enviadas' };
+  summary().list.forEach(t => { const k = t.type === 'tr' ? (a === 'all' ? 'tr' : t.to === a ? 'trin' : 'trout') : t.cat; (g[k] ||= []).push(t); });
   const sum = x => x.reduce((s, t) => s + t.amount, 0), rank = { in: 0, out: 1, tr: 2 };
   return `<div class="list">${Object.entries(g).sort((a, b) => rank[a[1][0].type] - rank[b[1][0].type] || sum(b[1]) - sum(a[1])).map(([k, x]) => {
-    const c = k === 'tr' ? { name: 'Transferencias', icon: 'swap', color: 'var(--soft)' } : cat(k), on = l.openCat === k;
-    return `<button class="row" data-a="fold" data-id="${k}" aria-expanded="${on}">${ic(c.icon, c.color)}<span>${esc(c.name)}<small>${x.length} ${x.length === 1 ? 'movimiento' : 'movimientos'}</small></span><b class="${x[0].type === 'in' ? 'pos' : x[0].type === 'out' ? 'neg' : ''}">${money(sum(x))}</b></button>${on ? x.sort((a, b) => b.date.localeCompare(a.date)).map(t => txRow(t, 1)).join('') : ''}`;
+    const c = TR[k] ? { name: TR[k], icon: 'swap', color: 'var(--soft)' } : cat(k), on = l.openCat === k;
+    return `<button class="row" data-a="fold" data-id="${k}" aria-expanded="${on}">${ic(c.icon, c.color)}<span>${esc(c.name)}<small>${x.length} ${x.length === 1 ? 'movimiento' : 'movimientos'}</small></span><b class="${x[0].type === 'in' || k === 'trin' ? 'pos' : x[0].type === 'out' || k === 'trout' ? 'neg' : ''}">${money(sum(x))}</b></button>${on ? x.sort((a, b) => b.date.localeCompare(a.date)).map(t => txRow(t, 1)).join('') : ''}`;
   }).join('')}</div>`;
 }
 function results(q) {
@@ -316,7 +317,7 @@ const VIEW = {
     ${[['cats', 'star', 'Categorías'], ['accs', 'card', 'Cuentas'], ['prefs', 'gear', 'Moneda y presupuesto'], ['data', 'chart', 'Respaldo y datos']].map(([k, i, t]) => `<button class="row" data-a="page" data-id="${k}">${ic(i)}<span>${t}</span></button>`).join('')}</div>`,
   list: l => { const s = summary(); return `<div class="page">${bar(label(anchor))}
     <div class="seg"><button data-a="group" data-id="cat" aria-pressed="${S.cfg.group === 'cat'}">Por categoría</button><button data-a="group" data-id="date" aria-pressed="${S.cfg.group === 'date'}">Por fecha</button></div>
-    <div class="scroll">${s.carry ? `<div class="row"><span>${kind() === 'all' ? 'Saldo inicial' : 'Saldo anterior'}</span><b class="${s.carry < 0 ? 'neg' : 'pos'}">${money(s.carry)}</b></div>` : ''}
+    <div class="scroll"><div class="list"><div class="row"><span>${kind() === 'all' ? 'Saldo inicial' : 'Saldo anterior'}</span><b class="${s.carry < 0 ? 'neg' : ''}">${money(s.carry)}</b></div><div class="row"><span>Diferencia del período</span><b class="${s.diff < 0 ? 'neg' : ''}">${money(s.diff)}</b></div><div class="row on"><span>Balance</span><b class="${s.bal < 0 ? 'neg' : ''}">${money(s.bal)}</b></div></div>
     ${s.list.length ? (S.cfg.group === 'cat' ? byCat(l) : byDate(s.list)) : '<div class="empty">Todavía no hay movimientos en este período. Tocá − o + en la pantalla principal para cargar el primero.</div>'}</div></div>`; },
   search: l => `<div class="page">${bar('Buscar')}<div class="entry"><input type="search" data-i="q" value="${esc(l.q || '')}" placeholder="Nota, categoría o monto" aria-label="Buscar movimientos"></div><div class="scroll" id="res">${results(l.q || '')}</div></div>`,
   entry: l => {
@@ -337,7 +338,6 @@ const VIEW = {
   prefs: () => `<div class="page">${bar('Moneda y presupuesto')}<div class="scroll"><div class="list">
     <label class="row"><span>Moneda</span><select data-i="cur">${Object.entries(CUR).map(([k, v]) => opt(k, v[2] + ' (' + v[0] + ')', S.cfg.cur)).join('')}</select></label>
     <label class="row"><span>Presupuesto mensual<small>Vacío: sin presupuesto</small></span><input inputmode="decimal" data-i="budget" value="${S.cfg.budget ? num(S.cfg.budget) : ''}"></label>
-    <label class="row"><span>Arrastrar saldo<small>Suma al balance lo que quedó del período anterior</small></span><input type="checkbox" data-i="carry" ${S.cfg.carry ? 'checked' : ''}></label>
     <label class="row"><span>La semana empieza el</span><select data-i="week">${opt(1, 'Lunes', S.cfg.week)}${opt(0, 'Domingo', S.cfg.week)}</select></label></div></div></div>`,
   data: () => `<div class="page">${bar('Respaldo y datos')}<div class="scroll"><p class="empty" style="padding:20px 18px;text-align:left">Tus ${S.tx.length} movimientos están guardados solo en este dispositivo. Guardá un respaldo cada tanto en un lugar seguro: si borrás los datos del navegador o cambiás de teléfono, lo vas a necesitar.</p><div class="list">
     ${[['backup', 'Guardar respaldo', 'Archivo para restaurar todo'], ['restore', 'Restaurar respaldo', 'Reemplaza los datos actuales'], ['csv', 'Exportar a Excel (CSV)', 'Todos los movimientos'], ['monefy', 'Importar desde Monefy', 'Con el CSV que exporta esa app'], ['wipe', 'Borrar todo', 'Vuelve a empezar de cero']].map(([a, t, s]) => `<button class="row" data-a="${a}"><span class="${a === 'wipe' ? 'neg' : ''}">${t}<small>${s}</small></span></button>`).join('')}</div></div></div>`,
@@ -520,8 +520,7 @@ $('#app').addEventListener('input', e => {
 });
 $('#app').addEventListener('change', e => {
   const k = e.target.dataset.i, v = e.target.value; if (peek()?.type !== 'prefs' || !k) return;
-  if (k === 'carry') S.cfg.carry = e.target.checked;
-  else if (k === 'week') S.cfg.week = +v;
+  if (k === 'week') S.cfg.week = +v;
   else if (k === 'cur') S.cfg.cur = v;
   else { const n = parseNum(v); S.cfg.budget = Number.isFinite(n) && n > 0 ? round(n) : 0; }
   save(); draw(peek());
