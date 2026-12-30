@@ -129,9 +129,9 @@ function effect(t, a) { // cuánto cambia el saldo de la cuenta (o de todas)
 const inits = a => S.accs.reduce((s, x) => s + (a === 'all' || x.id === a ? x.init : 0), 0);
 const accBalance = a => S.tx.reduce((s, t) => s + (t.date <= today() ? effect(t, a) : 0), inits(a));
 // En una cuenta sola, las transferencias recibidas y enviadas cuentan como entradas y salidas. En "Todas" se anulan entre sí.
-// spent: solo gastos por categoría (torta y presupuesto). carry: saldo antes del período. bal: saldo al cierre, o a hoy si sigue en curso.
+// spent: solo gastos por categoría (torta y presupuesto). carry: saldo antes del período. bal: saldo al cierre del período, con lo cargado por adelantado.
 function summary() {
-  const [from, to] = range(), a = S.cfg.acc, now = today(), end = to > now ? now : to;
+  const [from, to] = range(), a = S.cfg.acc;
   const list = S.tx.filter(t => t.date >= from && t.date <= to && inAcc(t));
   let inc = 0, exp = 0, spent = 0; const by = {};
   for (const t of list) {
@@ -140,7 +140,7 @@ function summary() {
     if (t.type === 'out') { spent += t.amount; by[t.cat] = (by[t.cat] || 0) + t.amount; }
   }
   const upTo = ok => round(S.tx.reduce((s, t) => s + (ok(t.date) ? effect(t, a) : 0), inits(a)));
-  return { list, inc: round(inc), exp: round(exp), spent, by, diff: round(inc - exp), carry: upTo(d => d < from), bal: upTo(d => d <= end) };
+  return { list, inc: round(inc), exp: round(exp), spent, by, diff: round(inc - exp), carry: upTo(d => d < from), bal: upTo(d => d <= to) };
 }
 const ruleDate = (r, k) => r.freq === 'd' ? addD(r.start, k) : r.freq === 'w' ? addD(r.start, 7 * k) : addM(r.start, r.freq === 'm' ? k : 12 * k);
 function runRules() { // crea los movimientos repetidos que ya vencieron
